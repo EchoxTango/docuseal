@@ -66,6 +66,16 @@ module Qes
       submitter.qes_sessions.completed.order(:id).last
     end
 
+    # Upstream generování (import stránek do nového PDF) je dovolené jen
+    # dokud nikdo v obálce nepodepsal certifikátem; potom by zahodilo
+    # kryptografické podpisy (SPEC § 4.6). Pořadí hlídá šablona, obálka
+    # i dokončení submittera; tohle je poslední pojistka na hranici výstupu.
+    def ensure_upstream_allowed!(submitter)
+      return unless Qes.certificate_phase_started?(submitter.submission, except: submitter)
+
+      raise Qes::Error, 'Upstream PDF generation is not allowed after a certificate signature'
+    end
+
     # `original_uuid` musí být uuid přílohy, na které je pole `qes` (ne uuid pole):
     # `build_pdfs_index` podle něj hledá základ pro dalšího signera (SPEC § 4.6).
     def attachment_uuid(session)

@@ -32,13 +32,62 @@ RSpec.describe Template do
     template
   end
 
-  it 'requires a qes field for every signer' do
+  # Smíšená obálka (SPEC § 4.6): podepisující bez pole `qes` (prohlížeč) jsou
+  # povolení, ale jen před všemi podepisujícími s polem `qes`.
+  it 'accepts a signer without a qes field before a qes signer' do
     template = build_template!(only_field_types: %w[text], submitter_count: 2)
+    template.preferences = template.preferences.merge('submitters_order' => 'preserved')
+
+    add_qes_fields!(template, submitters: template.submitters.last(1))
+
+    expect(template.save).to be true
+  end
+
+  it 'rejects a signer without a qes field after a qes signer' do
+    template = build_template!(only_field_types: %w[text], submitter_count: 2)
+    template.preferences = template.preferences.merge('submitters_order' => 'preserved')
 
     add_qes_fields!(template, submitters: template.submitters.first(1))
 
     expect(template.save).to be false
-    expect(template.errors[:fields]).to include('qes_all_signers_required')
+    expect(template.errors[:fields]).to include('qes_signers_must_be_last')
+  end
+
+  it 'rejects a signer without a qes field ordered after a qes signer' do
+    template = build_template!(only_field_types: %w[text], submitter_count: 2)
+    template.submitters = template.submitters.each_with_index.map { |submitter, index| submitter.merge('order' => 1 - index) }
+
+    # Druhý v seznamu má `order` 0, podepisuje tedy první; certifikát u něj
+    # znamená obyčejný podpis (order 1) až po certifikátovém.
+    add_qes_fields!(template, submitters: template.submitters.last(1))
+
+    expect(template.save).to be false
+    expect(template.errors[:fields]).to include('qes_signers_must_be_last')
+  end
+
+  # Pozice bez `order` je index v původním seznamu včetně diváků (stejně jako
+  # `Submitters.current_submitter_order?`); divák na indexu 0 nesmí posunout
+  # obyčejného podepisujícího na stejnou pozici jako certifikátového s `order` 1.
+  it 'counts positions in the original list including viewers' do
+    template = build_template!(only_field_types: %w[text], submitter_count: 3)
+    template.preferences = template.preferences.merge('submitters_order' => 'preserved')
+    viewer, plain, certificate = template.submitters
+    template.submitters = [viewer.merge('is_viewer' => true), plain, certificate.merge('order' => 1)]
+
+    add_qes_fields!(template, submitters: template.submitters.last(1))
+
+    expect(template.save).to be false
+    expect(template.errors[:fields]).to include('qes_parallel_signers_not_allowed', 'qes_signers_must_be_last')
+  end
+
+  it 'ignores viewers when checking the signing order' do
+    template = build_template!(only_field_types: %w[text], submitter_count: 2)
+    template.preferences = template.preferences.merge('submitters_order' => 'preserved')
+    template.submitters = [template.submitters.first, template.submitters.last.merge('is_viewer' => true)]
+
+    add_qes_fields!(template, submitters: template.submitters.first(1))
+
+    expect(template.save).to be true
   end
 
   it 'requires preserved order for multiple signers' do

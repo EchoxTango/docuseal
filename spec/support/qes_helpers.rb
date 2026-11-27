@@ -67,10 +67,12 @@ module QesHelpers
   end
 
   # Vytvoří submission s N signery; každý má vlastní pole `qes` a striktní
-  # pořadí (`submitters_order: preserved`, SPEC § 4.6).
+  # pořadí (`submitters_order: preserved`, SPEC § 4.6). `qes_submitter_indexes`
+  # omezí pole `qes` na vybrané signery (smíšená obálka: ostatní podepisují
+  # v prohlížeči a musí být v pořadí před nimi).
   def build_qes_submission(account: nil, level: 'ades', count: 1, attachment_count: 1,
                            field_types: %w[text], qes_attachment_index: 0,
-                           qes_fields_per_submitter: 1)
+                           qes_fields_per_submitter: 1, qes_submitter_indexes: nil)
     account ||= FactoryBot.create(:account)
     user = FactoryBot.create(:user, account:)
     template = without_page_previews do
@@ -82,6 +84,8 @@ module QesHelpers
     template.preferences = template.preferences.merge('submitters_order' => 'preserved') if count > 1
 
     template.fields += template.submitters.each_with_index.flat_map do |submitter, index|
+      next [] if qes_submitter_indexes && qes_submitter_indexes.exclude?(index)
+
       Array.new(qes_fields_per_submitter) do |field_index|
         {
           'uuid' => SecureRandom.uuid,

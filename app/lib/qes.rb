@@ -181,6 +181,15 @@ module Qes
     fields.select { |field| field['type'] == 'qes' && field['required'] }
   end
 
+  # Obálka je v certifikátové fázi: někdo (jiný než `except`) už podepsal
+  # certifikátem. Od té chvíle se dokument nepřestavuje (SPEC § 4.6).
+  def self.certificate_phase_started?(submission, except: nil)
+    scope = QesSession.completed.where(submission_id: submission.id)
+    scope = scope.where.not(submitter_id: except.id) if except
+
+    scope.exists?
+  end
+
   def self.missing_required_sessions(submitter)
     fields = required_qes_fields(submitter.submission)
     return [] if fields.empty?

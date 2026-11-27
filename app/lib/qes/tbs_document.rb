@@ -201,7 +201,23 @@ module Qes
 
     # Sloučí stránky dokumentů šablony (vyplněná pole, bez `qes` hodnoty a bez pečeti).
     def merged_document(submitter)
-      Submissions::GenerateCombinedAttachment.build_combined_pdf(submitter, with_audit: false)
+      with_provisional_completion(submitter) do
+        Submissions::GenerateCombinedAttachment.build_combined_pdf(submitter, with_audit: false)
+      end
+    end
+
+    # Základ pro prvního podepisujícího certifikátem ve smíšené obálce jsou
+    # dokumenty posledního dokončeného obyčejného podepisujícího: upstream
+    # `find_last_submitter` je vybírá podle `completed_at <= completed_at`
+    # aktuálního podepisujícího, který při přípravě TBS dokončený ještě není.
+    # Čas se nastaví jen v paměti (stejně jako `SigningValues.prepare!`).
+    def with_provisional_completion(submitter)
+      completed_at = submitter.completed_at
+      submitter.completed_at ||= Time.current
+
+      yield
+    ensure
+      submitter.completed_at = completed_at
     end
 
     # Vrátí data pokrytá `/ByteRange` podpisu (to, co se podepisuje).

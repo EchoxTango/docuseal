@@ -25,6 +25,27 @@ RSpec.describe Submission do
     expect(submission.reload.submitters_order).to eq('random')
   end
 
+  # Pořadí se hlídá i při vzniku obálky: šablona mohla být uložená s vypnutým
+  # QES (obyčejný podepisující po certifikátovém by jinak podpis zahodil).
+  it 'rejects a submission whose plain signer follows a qes signer' do
+    Qes::Config[:enabled] = false
+    template = QesHelpers.build_qes_submission(count: 2, qes_submitter_indexes: [0]).template
+    Qes::Config[:enabled] = true
+
+    submission = build(:submission, template:, account: template.account)
+
+    expect(submission.valid?).to be false
+    expect(submission.errors[:base]).to include('qes_signers_must_be_last')
+  end
+
+  it 'accepts a submission whose plain signer precedes a qes signer' do
+    template = QesHelpers.build_qes_submission(count: 2, qes_submitter_indexes: [1]).template
+
+    submission = build(:submission, template:, account: template.account)
+
+    expect(submission.valid?).to be true
+  end
+
   # Nález #10: s vypnutým QES platí upstream pořadí, naše `preserved`
   # se nevynucuje.
   it 'keeps random order when QES is disabled' do

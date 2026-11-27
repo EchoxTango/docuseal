@@ -26,7 +26,7 @@ RSpec.describe 'QES template validation errors', type: :request do
     }, as: :json
 
     expect(response).to have_http_status(:unprocessable_content)
-    expect(response.parsed_body['error']).to include(I18n.t('qes.error.qes_all_signers_required'))
+    expect(response.parsed_body['error']).to include(I18n.t('qes.error.qes_signers_must_be_last'))
     expect(template.reload.fields.count { |field| field['type'] == 'qes' }).to eq(2)
   end
 
@@ -36,7 +36,7 @@ RSpec.describe 'QES template validation errors', type: :request do
         params: { fields: fields_without_last_signer_qes, submitters: template.submitters }.to_json
 
     expect(response).to have_http_status(:unprocessable_content)
-    expect(response.parsed_body['error']).to include(I18n.t('qes.error.qes_all_signers_required'))
+    expect(response.parsed_body['error']).to include(I18n.t('qes.error.qes_signers_must_be_last'))
   end
 
   it 'renders the preferences modal with the error instead of 500' do
