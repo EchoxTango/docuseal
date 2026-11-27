@@ -52,5 +52,17 @@ module Qes
 
       errors
     end
+
+    # Validace obálky (`errors[:base]` s klíči `qes_*`) se při vzniku obálky
+    # vrací jako `Submissions::CreateFromSubmitters::BaseError`, kterou UI
+    # i API už překládají na 422 s textem (ne 500).
+    def raise_as_base_error!(error)
+      record = error.record
+      raise error unless Qes.enabled? && record.is_a?(::Submission) && record.errors.present? &&
+                         record.errors.all? { |item| item.message.to_s.start_with?('qes_') }
+
+      message = record.errors.map { |item| I18n.t("qes.error.#{item.message}", default: item.message) }.to_sentence
+      raise ::Submissions::CreateFromSubmitters::BaseError, message
+    end
   end
 end

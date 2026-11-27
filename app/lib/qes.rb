@@ -182,10 +182,15 @@ module Qes
   end
 
   # Obálka je v certifikátové fázi: někdo (jiný než `except`) už podepsal
-  # certifikátem. Od té chvíle se dokument nepřestavuje (SPEC § 4.6).
-  def self.certificate_phase_started?(submission, except: nil)
-    scope = QesSession.completed.where(submission_id: submission.id)
+  # certifikátem, nebo s `include_live` právě podepisuje (session mezi
+  # přípravou TBS a dokončením). Od prvního certifikátového podpisu se
+  # dokument nepřestavuje (SPEC § 4.6); do rozpracovaného podpisu nesmí
+  # přibýt hodnoty dalšího podepisujícího.
+  def self.certificate_phase_started?(submission, except: nil, include_live: false)
+    scope = QesSession.where(submission_id: submission.id)
     scope = scope.where.not(submitter_id: except.id) if except
+    scope = scope.completed.or(scope.live) if include_live
+    scope = scope.completed unless include_live
 
     scope.exists?
   end

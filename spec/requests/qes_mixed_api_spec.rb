@@ -42,6 +42,20 @@ RSpec.describe 'QES mixed signers API', type: :request do
     expect(response.parsed_body['error']).to include(I18n.t('qes.error.qes_signers_must_be_last'))
   end
 
+  it 'returns 422 from the emails path when the snapshot puts a plain signer after a certificate signer' do
+    Qes::Config[:enabled] = false
+    template = QesHelpers.build_qes_submission(count: 2, qes_submitter_indexes: [0]).template
+    Qes::Config[:enabled] = true
+
+    expect do
+      post "/api/templates/#{template.id}/submissions", headers: headers_for(template), as: :json,
+                                                        params: { send_email: false, emails: 'first@example.test' }
+    end.not_to change(Submission, :count)
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.parsed_body['error']).to include(I18n.t('qes.error.qes_signers_must_be_last'))
+  end
+
   it 'returns 422 when merged roles would merge a qes field with another field' do
     template = QesHelpers.build_qes_submission(count: 2, qes_submitter_indexes: [1]).template
     plain, certificate = template.submitters

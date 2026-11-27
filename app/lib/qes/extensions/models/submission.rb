@@ -14,13 +14,15 @@ module Qes
         private
 
         # Snapshot obálky má přednost před živou šablonou: API může role sloučit,
-        # pořadí změnit nebo šablonu odpojit (`with_template: false`).
+        # pořadí změnit nebo šablonu odpojit (`with_template: false`). Stejná
+        # pravidla výběru jako za běhu: pole `Qes.template_fields`, podepisující
+        # `template_submitters || template.submitters` (`Submitters.current_submitter_order?`).
         def qes_snapshot_fields
-          template_fields.presence || template&.fields || []
+          Qes.template_fields(self)
         end
 
         def qes_snapshot_submitters
-          template_submitters.presence || template&.submitters || []
+          template_submitters || template&.submitters || []
         end
 
         # QES řetězení podpisů vyžaduje striktní pořadí (SPEC § 4.6).

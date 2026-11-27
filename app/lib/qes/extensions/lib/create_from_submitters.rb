@@ -9,10 +9,7 @@ module Qes
         def call(...)
           super
         rescue ActiveRecord::RecordInvalid => e
-          raise e unless Qes.enabled? && qes_submission_error?(e.record)
-
-          raise ::Submissions::CreateFromSubmitters::BaseError,
-                e.record.errors.map { |item| I18n.t("qes.error.#{item.message}", default: item.message) }.to_sentence
+          Qes::SigningOrder.raise_as_base_error!(e)
         end
 
         def merge_submitters_and_fields(submitter_attrs, template_submitters, template_fields)
@@ -47,11 +44,6 @@ module Qes
         end
 
         private
-
-        def qes_submission_error?(record)
-          record.is_a?(::Submission) && record.errors.present? &&
-            record.errors.all? { |item| item.message.to_s.start_with?('qes_') }
-        end
 
         # Upstream slučuje pole sloučených rolí podle názvu bez ohledu na typ:
         # `qes` pole by tiše zmizelo (nebo pohltilo obyčejný podpis) a obálka

@@ -33,9 +33,11 @@ module Qes
           end
 
           # Běhová pojistka pořadí (SPEC § 4.6): jakmile někdo podepsal
-          # certifikátem, každé další dokončení musí nést vlastní certifikátový
-          # podpis (i podepisující, který by volitelné pole `qes` přeskočil).
-          # Upstream generátor by jinak PDF přestavěl a podpis zahodil. Šablona
+          # certifikátem nebo právě podepisuje (živá session), každé další
+          # dokončení musí nést vlastní certifikátový podpis (i podepisující,
+          # který by volitelné pole `qes` přeskočil, nebo dokončení přes API
+          # mimo pořadí). Upstream generátor by jinak PDF přestavěl a podpis
+          # zahodil, případně by do připraveného TBS nepřibyly hodnoty. Šablona
           # i obálka to hlídají už při uložení; tady se chrání samotné dokončení.
           if completing_without_certificate_after_certificate?
             raise Submitters::SubmitValues::ValidationError,
@@ -49,7 +51,7 @@ module Qes
           return false unless Qes.active_for?(submission)
           return false if qes_sessions.completed.exists?
 
-          Qes.certificate_phase_started?(submission, except: self)
+          Qes.certificate_phase_started?(submission, except: self, include_live: true)
         end
 
         def ensure_qes_values

@@ -12,6 +12,7 @@ module Qes
       install(Submitter, Models::Submitter)
       install_singleton(Submitters::SubmitValues, Lib::SubmitValues)
       install_singleton(Submissions::CreateFromSubmitters, Lib::CreateFromSubmitters)
+      install_singleton(Submissions, Lib::SubmissionsFromEmails)
       install_singleton(Submissions::GenerateCombinedAttachment, Lib::GenerateCombinedAttachment)
       install_singleton(Submissions::GenerateResultAttachments, Lib::GenerateResultAttachments)
       install_singleton(VerifyPdfSignature, Lib::VerifyPdfSignature)

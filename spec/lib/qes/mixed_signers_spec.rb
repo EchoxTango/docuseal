@@ -162,6 +162,21 @@ RSpec.describe 'QES mixed signers' do
       .to raise_error(Submitters::SubmitValues::ValidationError, /Certificate signature is required/)
   end
 
+  it 'rejects completing the next signer while a certificate signature is in progress' do
+    submission = build_mixed_submission(count: 3, qes_submitter_indexes: [1, 2])
+    plain, first, second = submission.submitters.order(:id).to_a
+    optional = submission.template_fields.map do |field|
+      field['submitter_uuid'] == second.uuid && field['type'] == 'qes' ? field.merge('required' => false) : field
+    end
+    submission.update!(template_fields: optional)
+    complete_plain!(plain)
+    create(:qes_session, submitter: first, submission:, field_uuid: qes_field(submission, first)['uuid'],
+                         account: submission.account, state: 'awaiting_signature', expires_at: 1.hour.from_now)
+
+    expect { second.update!(completed_at: Time.current) }
+      .to raise_error(Submitters::SubmitValues::ValidationError, /Certificate signature is required/)
+  end
+
   it 'refuses upstream PDF generation after a certificate signature' do
     submission = build_mixed_submission
     plain, signer = submission.submitters.order(:id).to_a
