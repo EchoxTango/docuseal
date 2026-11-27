@@ -18,6 +18,19 @@ RSpec.describe Submission do
     expect(submission.reload.submitters_order).to eq('preserved')
   end
 
+  it 'snapshots schema and submitters together with the fields' do
+    template = QesHelpers.build_qes_submission(count: 2).template
+    submission = create(:submission, template:, account: template.account)
+    submission.update_columns(template_schema: nil, template_submitters: nil, template_fields: nil)
+
+    created = template.submissions.create!(account: template.account, created_by_user: template.author)
+
+    expect(created.template_fields).to eq(template.fields)
+    expect(created.template_schema).to eq(template.schema)
+    expect(created.template_submitters).to eq(template.submitters)
+    expect(submission).to be_present
+  end
+
   it 'keeps random order for a template without qes fields' do
     template = build_template!
     submission = create(:submission, template:, account: template.account, submitters_order: 'random')

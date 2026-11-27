@@ -37,7 +37,17 @@ module Qes
           self.submitters_order = :preserved
           # Požadavky QES polí (level, required) se zmrazí při vzniku
           # submissionu (#16); dál se čtou ze snapshotu, ne z šablony.
+          # Snapshot musí být úplný jako po `Submissions.update_template_fields!`:
+          # upstream ho doplňuje až při prvním odeslání formuláře a jen když
+          # `template_fields` chybí; s naším předvyplněním by `template_schema`
+          # zůstalo prázdné a upstream generátor PDF obyčejného podepisujícího
+          # by spadl (`template_schema.filter_map`).
           self.template_fields ||= fields.deep_dup
+          return if template.blank?
+
+          self.template_schema = template.schema.deep_dup if template_schema.blank?
+          self.variables_schema = template.variables_schema.deep_dup if variables_schema.blank?
+          self.template_submitters = template.submitters.deep_dup if template_submitters.blank?
         end
 
         # Stejná pravidla jako u šablony, ale nad výsledným snapshotem obálky:
