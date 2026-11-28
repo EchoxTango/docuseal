@@ -19,13 +19,72 @@ RSpec.describe 'QES chained signatures' do
     session = create(:qes_session, submitter:, submission:, field_uuid: field['uuid'],
                                    account: submission.account)
     provider = Qes::Providers::Mock.new(session, pkcs_path: QesHelpers.pki_path('signer-ades.p12').to_s,
-                                                password: 'test')
+                                                 password: 'test')
 
     provider.sign!(submitter, field)
     submitter.update!(completed_at: Time.current) if complete
     submission.reload
 
     [submission.submitters.order(:id).to_a[index], session.reload]
+  end
+
+  # Smíšená šablona: první signer kreslí podpis, druhý podepisuje QES.
+  # Pole v `submission.template_fields` se mění přímo; validace šablony se
+  # v tomto specu netestuje (ta má vlastní modelové specy).
+  def mixed_submission
+    submission = QesHelpers.build_qes_submission(count: 2)
+    first = submission.submitters.order(:id).first
+    fields = submission.template_fields.map do |field|
+      next field unless field['submitter_uuid'] == first.uuid && field['type'] == 'qes'
+
+      field.merge('type' => 'signature', 'name' => 'Drawn signature')
+    end
+    submission.update!(template_fields: fields)
+
+    signature_field = fields.find { |field| field['submitter_uuid'] == first.uuid && field['type'] == 'signature' }
+    text_field = fields.find { |field| field['submitter_uuid'] == first.uuid && field['type'] == 'text' }
+    blob = ActiveStorage::Blob.create_and_upload!(
+      io: Rails.root.join('spec/fixtures/sample-image.png').open,
+      filename: 'signature.png', content_type: 'image/png'
+    )
+    attachment = ActiveStorage::Attachment.create!(blob:, name: 'attachments', record: first)
+    first.update!(values: first.values.merge(signature_field['uuid'] => attachment.uuid,
+                                             text_field['uuid'] => 'Graphical signer text'),
+                  completed_at: Time.current)
+
+    [submission, first]
+  end
+
+  it 'chains a QES signer on a completed graphical signer' do
+    allow(Accounts).to receive(:load_signing_pkcs).and_return(nil)
+
+    QesHelpers.with_crl_server do
+      submission, first = mixed_submission
+      second = submission.submitters.order(:id).last
+      field = Qes.template_fields(submission).find do |item|
+        item['submitter_uuid'] == second.uuid && item['type'] == 'qes'
+      end
+      session = create(:qes_session, submitter: second, submission:, account: submission.account,
+                                     field_uuid: field['uuid'])
+      provider = Qes::Providers::Mock.new(session, pkcs_path: QesHelpers.pki_path('signer-ades.p12').to_s,
+                                                   password: 'test')
+
+      provider.sign!(second, field)
+
+      expect(session.reload.state).to eq('completed')
+      tbs_text = Pdfium::Document.open_io(StringIO.new(session.tbs_document.download)) { |pdf| pdf.get_page(0).text }
+      expect(tbs_text).to include('Graphical signer text')
+
+      final = session.final_document.download
+      report = Qes::Validator.call(final, trust_roots: QesHelpers.trust_roots)
+      expect(report[:intact]).to be true
+      expect(report[:coverage]).to eq('full')
+
+      second.update!(completed_at: Time.current)
+      documents = Submissions::GenerateResultAttachments.call(second)
+      expect(documents.map(&:download)).to eq([final])
+      expect(first.reload.documents).to be_present
+    end
   end
 
   it 'completes a later signer when an intact earlier DocTS is no longer trusted' do
