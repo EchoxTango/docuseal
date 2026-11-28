@@ -120,6 +120,8 @@ module Qes
     # (první signer staví ze šablony). Vlastní session má přednost: stejná
     # osoba může podepsat víc polí (SPEC § 4.6), druhý podpis se musí řetězit
     # na její první finální PDF, ne na PDF předchozího podepisujícího.
+    # Kreslený předchůdce QES session nemá; `merged_document` pak staví základ
+    # z jeho výsledného PDF (první QES revize, žádný podpis k zachování).
     def chained_session(submitter)
       own = QesSession.completed.where(submitter_id: submitter.id).order(:id).last
       return own if own
