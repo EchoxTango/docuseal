@@ -83,6 +83,8 @@ RSpec.describe 'QES chained signatures' do
       second.update!(completed_at: Time.current)
       documents = Submissions::GenerateResultAttachments.call(second)
       expect(documents.map(&:download)).to eq([final])
+      combined = Submissions::GenerateCombinedAttachment.call(second)
+      expect(combined.download).to eq(final)
       expect(first.reload.documents).to be_present
     end
   end
